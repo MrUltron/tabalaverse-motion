@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablaverse - The Digital Tabla Experience</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation; /* Prevents double-tap zoom on mobile */
+        }
+        /* Custom styles for the drums */
+        .drum-head {
+            background: linear-gradient(145deg, #f0e6d2, #c8bdae);
+            border: 10px solid #8b4513;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.3), 0 10px 15px rgba(0,0,0,0.4);
+        }
+        .syahi {
+            background: #1a1a1a;
+            box-shadow: inset 0 0 15px rgba(255,255,255,0.1);
+            border: 2px solid #333;
+        }
+        .drum-body-dayan {
+            background: linear-gradient(to bottom, #a0522d, #8b4513);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .drum-body-bayan {
+            background: linear-gradient(to bottom, #c0c0c0, #a9a9a9);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+        /* Animation for key press */
+        .key-active {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px #fbbf24;
+        }
+        .drum-active {
+            transform: scale(1.02);
+            filter: brightness(1.2);
+        }
+        /* Custom slider styles */
+        input[type=range] {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 8px; background: #4a5568;
+            border-radius: 5px; outline: none; opacity: 0.7;
+            transition: opacity .2s;
+        }
+        input[type=range]:hover { opacity: 1; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 20px; height: 20px; background: #fbbf24;
+            cursor: pointer; border-radius: 50%; border: 2px solid #1a202c;
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 20px; height: 20px; background: #fbbf24;
+            cursor: pointer; border-radius: 50%; border: 2px solid #1a202c;
+        }
+        /* Toggle Switch */
+        .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a5568; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #fbbf24; }
+        input:checked + .slider:before { transform: translateX(26px); }
+    </style>
+</head>
+<body class="bg-gray-900 text-white overflow-x-hidden">
+
+    <div id="app-container" class="min-h-screen flex flex-col lg:flex-row p-4 gap-4">
+
+        <!-- Left Control Panel -->
+        <aside class="w-full lg:w-80 bg-gray-800 rounded-xl p-4 flex flex-col gap-4 shadow-lg shrink-0">
+            <h1 class="text-2xl font-bold text-amber-400 text-center">Tablaverse</h1>
+            
+            <!-- Tuning Section -->
+            <div>
+                <h2 class="text-lg font-semibold mb-2 border-b border-gray-600 pb-1">Tuning</h2>
+                <div class="space-y-2">
+                    <label for="dayan-pitch" class="text-sm">Dayan Pitch</label>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="dayan-pitch" min="0" max="11" value="0" step="1">
+                        <span id="dayan-pitch-label" class="font-mono text-amber-400 w-8 text-center">C</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Motion Controls Section -->
+            <div>
+                <h2 class="text-lg font-semibold mb-2 border-b border-gray-600 pb-1">Motion Controls (IMU)</h2>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label for="motion-toggle" class="text-sm">Enable Motion</label>
+                        <label class="switch">
+                            <input type="checkbox" id="motion-toggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div>
+                         <label for="motion-sensitivity" class="text-sm">Sensitivity</label>
+                         <input type="range" id="motion-sensitivity" min="5" max="40" value="15">
+                    </div>
+                    <div id="imu-data-display" class="text-xs text-gray-400 font-mono hidden">
+                        <p>X: <span id="accel-x">0</span></p>
+                        <p>Y: <span id="accel-y">0</span></p>
+                        <p>Z: <span id="accel-z">0</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lehra & Metronome Section -->
+            <div>
+                <h2 class="text-lg font-semibold mb-2 border-b border-gray-600 pb-1">Rhythm Guide</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label for="taal-select" class="text-sm">Taal (Rhythmic Cycle)</label>
+                        <select id="taal-select" class="w-full bg-gray-700 rounded p-2 mt-1 text-sm"></select>
+                    </div>
+                    <div>
+                        <label for="lehra-select" class="text-sm">Lehra (Melody)</label>
+                        <select id="lehra-select" class="w-full bg-gray-700 rounded p-2 mt-1 text-sm">
+                            <option value="harmonium">Harmonium</option>
+                            <option value="sarangi">Sarangi</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="bpm-slider" class="text-sm">Tempo: <span id="bpm-label">120</span> BPM</label>
+                        <input type="range" id="bpm-slider" min="40" max="240" value="120">
+                    </div>
+                    <div class="flex justify-center gap-4">
+                        <button id="play-stop-btn" class="bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-2 px-6 rounded-lg transition-colors">Play</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bol Palette -->
+            <div>
+                <h2 class="text-lg font-semibold mb-2 border-b border-gray-600 pb-1">Bol Palette</h2>
+                <div id="bol-palette" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+            </div>
+            
+            <!-- Message Box -->
+            <div id="message-box" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div class="bg-gray-800 rounded-lg p-6 shadow-xl text-center max-w-sm">
+                    <p id="message-text" class="mb-4">Message</p>
+                    <button id="message-ok-btn" class="bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-2 px-6 rounded-lg">OK</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col items-center justify-center gap-6">
+            <div id="taal-visualizer" class="w-full max-w-4xl bg-gray-800 rounded-lg p-3 flex flex-wrap justify-center gap-1 shadow-md"></div>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-8 w-full">
+                <div id="bayan" class="drum-container text-center cursor-pointer">
+                    <div class="relative w-48 h-48 sm:w-64 sm:h-64">
+                        <div class="drum-body-bayan absolute bottom-0 w-full h-4/5 rounded-t-full"></div>
+                        <div class="drum-head absolute top-0 w-full h-full rounded-full flex items-center justify-center">
+                            <div class="w-[90%] h-[90%] rounded-full border-4 border-gray-600 border-dashed flex items-center justify-start pl-4">
+                                <div id="bayan-syahi" class="syahi w-1/2 h-1/2 rounded-full"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="mt-2 text-lg font-semibold">Bayan (Bass)</p>
+                </div>
+                <div id="dayan" class="drum-container text-center cursor-pointer">
+                    <div class="relative w-40 h-40 sm:w-56 sm:h-56">
+                        <div class="drum-body-dayan absolute bottom-0 w-full h-4/5 rounded-t-full"></div>
+                        <div class="drum-head absolute top-0 w-full h-full rounded-full flex items-center justify-center">
+                            <div id="dayan-maidan" class="w-[90%] h-[90%] rounded-full border-4 border-gray-600 border-dashed flex items-center justify-center">
+                                <div id="dayan-syahi" class="syahi w-1/2 h-1/2 rounded-full"></div>
+                            </div>
+                        </div>
+                    </div>
+                     <p class="mt-2 text-lg font-semibold">Dayan (Treble)</p>
+                </div>
+            </div>
+            <div class="text-center text-gray-400 mt-4 bg-gray-800 p-3 rounded-lg w-full max-w-4xl">
+                <p class="font-semibold mb-1">Keyboard Controls:</p>
+                <div id="key-map-display" class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM ELEMENTS ---
+            const dayanPitchSlider = document.getElementById('dayan-pitch');
+            const dayanPitchLabel = document.getElementById('dayan-pitch-label');
+            const motionToggle = document.getElementById('motion-toggle');
+            const motionSensitivity = document.getElementById('motion-sensitivity');
+            const imuDataDisplay = document.getElementById('imu-data-display');
+            const accelX = document.getElementById('accel-x');
+            const accelY = document.getElementById('accel-y');
+            const accelZ = document.getElementById('accel-z');
+            const taalSelect = document.getElementById('taal-select');
+            const lehraSelect = document.getElementById('lehra-select');
+            const bpmSlider = document.getElementById('bpm-slider');
+            const bpmLabel = document.getElementById('bpm-label');
+            const playStopBtn = document.getElementById('play-stop-btn');
+            const bolPalette = document.getElementById('bol-palette');
+            const taalVisualizer = document.getElementById('taal-visualizer');
+            const keyMapDisplay = document.getElementById('key-map-display');
+            const dayanContainer = document.getElementById('dayan');
+            const bayanContainer = document.getElementById('bayan');
+            const dayanSyahi = document.getElementById('dayan-syahi');
+            const dayanMaidan = document.getElementById('dayan-maidan');
+            const bayanSyahi = document.getElementById('bayan-syahi');
+            const messageBox = document.getElementById('message-box');
+            const messageText = document.getElementById('message-text');
+            const messageOkBtn = document.getElementById('message-ok-btn');
+
+            // --- GLOBAL STATE & CONFIG ---
+            let isPlaying = false;
+            let currentTaal = null;
+            let currentBeat = 0;
+            let sequenceId = null;
+            let motionControlsEnabled = false;
+            let lastMotionPlayTime = 0;
+            const pitchNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+            // --- SOUND SYNTHESIS (Tone.js) ---
+            const dayanSynth = new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 6, oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.3, sustain: 0.01, release: 0.2 } }).toDestination();
+            const bayanSynth = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 2, oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.4, sustain: 0.01, release: 0.4 } }).toDestination();
+            const lehraSynth = new Tone.Synth({ oscillator: { type: 'pulse', width: 0.6 }, envelope: { attack: 0.02, decay: 0.3, sustain: 0.2, release: 0.5 } }).toDestination();
+            lehraSynth.volume.value = -12;
+
+            // --- DATA ---
+            const BOLS = {
+                'Na': { sound: 'C5', synth: dayanSynth, key: 'k', drum: dayanSyahi },
+                'Tin': { sound: 'G5', synth: dayanSynth, key: 'j', drum: dayanMaidan },
+                'Te': { sound: 'C4', synth: dayanSynth, key: 'l', drum: dayanSyahi, duration: '16n' },
+                'Ghe': { sound: 'G2', synth: bayanSynth, key: 's', drum: bayanSyahi },
+                'Ka': { sound: 'G1', synth: bayanSynth, key: 'd', drum: bayanSyahi, duration: '16n' },
+                'Dha': { sound: ['G2', 'C5'], synth: [bayanSynth, dayanSynth], key: 'f' },
+                'Dhin': { sound: ['G2', 'G5'], synth: [bayanSynth, dayanSynth], key: 'a' },
+            };
+
+            const TAALS = {
+                teentaal: { name: 'Teentaal', beats: 16, theka: ['Dha', 'Dhin', 'Dhin', 'Dha', 'Dha', 'Dhin', 'Dhin', 'Dha', 'Na', 'Tin', 'Tin', 'Ta', 'Dha', 'Dhin', 'Dhin', 'Dha'], structure: [4, 4, 4, 4], claps: [0, 4, 12] },
+                dadra: { name: 'Dadra', beats: 6, theka: ['Dha', 'Dhin', 'Na', 'Dha', 'Tin', 'Na'], structure: [3, 3], claps: [0] },
+                rupak: { name: 'Rupak', beats: 7, theka: ['Tin', 'Tin', 'Na', 'Dhin', 'Na', 'Dhin', 'Na'], structure: [3, 2, 2], claps: [0, 3, 5] },
+                kaherwa: { name: 'Kaherwa', beats: 8, theka: ['Dha', 'Ge', 'Na', 'Ti', 'Na', 'Ka', 'Dhin', 'Na'], structure: [4, 4], claps: [0] },
+                jhaptaal: { name: 'Jhaptaal', beats: 10, theka: ['Dhin', 'Na', 'Dhin', 'Dhin', 'Na', 'Tin', 'Na', 'Dhin', 'Dhin', 'Na'], structure: [2, 3, 2, 3], claps: [0, 2, 7] },
+            };
+            
+            // --- FUNCTIONS ---
+            const showMessage = (text) => {
+                messageText.textContent = text;
+                messageBox.classList.remove('hidden');
+            };
+            const hideMessage = () => messageBox.classList.add('hidden');
+
+            const playBol = (bolName) => {
+                if (Tone.context.state !== 'running') { Tone.context.resume().then(() => showMessage("Audio enabled. Ready to play!")); }
+                const bol = BOLS[bolName];
+                if (!bol) {
+                    const simpleBol = bolName.charAt(0).toUpperCase() + bolName.slice(1).toLowerCase();
+                    if (BOLS[simpleBol]) playBol(simpleBol);
+                    return;
+                }
+                const now = Tone.now();
+                if (Array.isArray(bol.sound)) {
+                    bol.sound.forEach((s, i) => bol.synth[i].triggerAttackRelease(s, bol.duration || '8n', now));
+                    animateDrum(dayanContainer); animateDrum(bayanContainer);
+                } else {
+                    bol.synth.triggerAttackRelease(bol.sound, bol.duration || '8n', now);
+                    if (bol.drum) animateDrum(bol.drum.closest('.drum-container'));
+                }
+                if(bol.key) animateKey(bol.key);
+            };
+
+            const animateDrum = (el) => { if (el) { el.classList.add('drum-active'); setTimeout(() => el.classList.remove('drum-active'), 150); } };
+            const animateKey = (key) => {
+                const el = document.querySelector(`[data-key="${key}"]`);
+                if(el) { el.classList.add('key-active', 'bg-amber-500', 'text-gray-900'); setTimeout(() => el.classList.remove('key-active', 'bg-amber-500', 'text-gray-900'), 150); }
+            };
+
+            const updateTuning = () => {
+                const pitchIndex = parseInt(dayanPitchSlider.value);
+                const rootNote = pitchNames[pitchIndex];
+                dayanPitchLabel.textContent = rootNote;
+                BOLS.Na.sound = `${rootNote}5`;
+                BOLS.Tin.sound = `${pitchNames[(pitchIndex + 7) % 12]}5`;
+                BOLS.Te.sound = `${rootNote}4`;
+                BOLS.Dha.sound[1] = BOLS.Na.sound;
+                BOLS.Dhin.sound[1] = BOLS.Tin.sound;
+            };
+
+            const updateBPM = () => {
+                const bpm = bpmSlider.value;
+                bpmLabel.textContent = bpm;
+                Tone.Transport.bpm.value = bpm;
+            };
+
+            const updateTaalVisualizer = () => {
+                taalVisualizer.innerHTML = '';
+                for (let i = 0; i < currentTaal.beats; i++) {
+                    const beatDiv = document.createElement('div');
+                    beatDiv.id = `beat-${i}`;
+                    beatDiv.className = 'beat w-8 h-8 flex items-center justify-center rounded bg-gray-700 text-gray-400 transition-all duration-100';
+                    beatDiv.textContent = i + 1;
+                    if (currentTaal.claps.includes(i)) beatDiv.classList.add('border-2', 'border-amber-400');
+                    if (i === 0) beatDiv.classList.add('border-2', 'border-red-500');
+                    let vibhagStart = 0;
+                    for(const len of currentTaal.structure) {
+                        if (i === vibhagStart && !currentTaal.claps.includes(i)) { beatDiv.classList.add('border-2', 'border-dashed', 'border-sky-400'); break; }
+                        vibhagStart += len;
+                    }
+                    taalVisualizer.appendChild(beatDiv);
+                }
+            };
+
+            const onTaalChange = () => { currentTaal = TAALS[taalSelect.value]; updateTaalVisualizer(); };
+
+            const playLehraNote = (time, beat) => {
+                if (lehraSelect.value === 'none' || !currentTaal) return;
+                const lehraNotes = { teentaal: ['C4', 'D4', 'E4', 'F4', 'G4', 'F4', 'E4', 'D4', 'C5', 'A4', 'G4', 'F4', 'E4', 'D4', 'E4', 'C4'], dadra: ['C4', 'D4', 'E4', 'G4', 'E4', 'D4'], rupak: ['C4', 'E4', 'G4', 'C5', 'G4', 'E4', 'D4'], kaherwa: ['C4', 'E4', 'G4', 'E4', 'A4', 'G4', 'E4', 'D4'], jhaptaal: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'G4', 'F4', 'E4', 'D4'] };
+                const notes = lehraNotes[taalSelect.value] || lehraNotes.teentaal;
+                const note = notes[beat % notes.length];
+                lehraSynth.oscillator.type = lehraSelect.value === 'sarangi' ? 'sawtooth' : 'pulse';
+                lehraSynth.triggerAttackRelease(note, '8n', time);
+            };
+
+            const scheduleSequence = () => {
+                sequenceId = Tone.Transport.scheduleRepeat(time => {
+                    Tone.Draw.schedule(() => {
+                        const prevBeat = (currentBeat - 1 + currentTaal.beats) % currentTaal.beats;
+                        document.getElementById(`beat-${prevBeat}`)?.classList.remove('bg-amber-400', 'text-gray-900');
+                        document.getElementById(`beat-${currentBeat}`)?.classList.add('bg-amber-400', 'text-gray-900');
+                    }, time);
+                    playLehraNote(time, currentBeat);
+                    currentBeat = (currentBeat + 1) % currentTaal.beats;
+                }, '8n');
+            };
+
+            const togglePlayback = () => {
+                if (Tone.context.state !== 'running') { Tone.context.resume().then(() => showMessage("Audio context started. Press play again.")); return; }
+                isPlaying = !isPlaying;
+                if (isPlaying) {
+                    currentBeat = 0; updateBPM(); onTaalChange(); scheduleSequence(); Tone.Transport.start();
+                    playStopBtn.textContent = 'Stop'; playStopBtn.classList.replace('bg-amber-500', 'bg-red-500'); playStopBtn.classList.replace('hover:bg-amber-600', 'hover:bg-red-600');
+                } else {
+                    Tone.Transport.stop(); Tone.Transport.clear(sequenceId); sequenceId = null;
+                    playStopBtn.textContent = 'Play'; playStopBtn.classList.replace('bg-red-500', 'bg-amber-500'); playStopBtn.classList.replace('hover:bg-red-600', 'hover:bg-amber-600');
+                    const activeBeat = document.querySelector('.beat.bg-amber-400');
+                    if (activeBeat) activeBeat.classList.remove('bg-amber-400', 'text-gray-900');
+                }
+            };
+
+            // --- MOTION CONTROL LOGIC ---
+            const handleMotionEvent = (event) => {
+                if (!motionControlsEnabled) return;
+
+                const now = Date.now();
+                if (now - lastMotionPlayTime < 200) return; // Throttle motion events
+
+                const acc = event.accelerationIncludingGravity;
+                const sensitivity = parseFloat(motionSensitivity.value);
+
+                accelX.textContent = acc.x.toFixed(2);
+                accelY.textContent = acc.y.toFixed(2);
+                accelZ.textContent = acc.z.toFixed(2);
+                
+                let bolToPlay = null;
+
+                if (Math.abs(acc.x) > sensitivity) bolToPlay = 'Tin';
+                else if (Math.abs(acc.y) > sensitivity) bolToPlay = 'Na';
+                else if (acc.z < -sensitivity/2) bolToPlay = 'Ghe';
+                else if (acc.z > sensitivity) bolToPlay = 'Ka';
+                
+                if (Math.abs(acc.x) > sensitivity * 1.5 && Math.abs(acc.y) > sensitivity * 1.5) {
+                    bolToPlay = 'Dha';
+                }
+
+                if (bolToPlay) {
+                    playBol(bolToPlay);
+                    lastMotionPlayTime = now;
+                }
+            };
+
+            const toggleMotionControls = () => {
+                motionControlsEnabled = motionToggle.checked;
+                if (motionControlsEnabled) {
+                    imuDataDisplay.classList.remove('hidden');
+                    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+                        DeviceMotionEvent.requestPermission()
+                            .then(permissionState => {
+                                if (permissionState === 'granted') {
+                                    window.addEventListener('devicemotion', handleMotionEvent);
+                                } else {
+                                    showMessage("Permission for motion sensors was denied.");
+                                    motionToggle.checked = false;
+                                    motionControlsEnabled = false;
+                                    imuDataDisplay.classList.add('hidden');
+                                }
+                            })
+                            .catch(error => {
+                                showMessage("Error requesting motion sensor permission.");
+                                console.error(error);
+                                motionToggle.checked = false;
+                                motionControlsEnabled = false;
+                                imuDataDisplay.classList.add('hidden');
+                            });
+                    } else {
+                        // For devices that don't require explicit permission (e.g., Android)
+                        window.addEventListener('devicemotion', handleMotionEvent);
+                        showMessage("Motion controls enabled. Shake your device to play!");
+                    }
+                } else {
+                    window.removeEventListener('devicemotion', handleMotionEvent);
+                    imuDataDisplay.classList.add('hidden');
+                }
+            };
+
+            const initialize = () => {
+                Object.keys(BOLS).forEach(bolName => {
+                    const bol = BOLS[bolName];
+                    const button = document.createElement('button');
+                    button.textContent = bolName; button.dataset.bol = bolName;
+                    button.className = 'bol-btn bg-gray-700 hover:bg-gray-600 p-2 rounded-lg transition-colors';
+                    bolPalette.appendChild(button);
+                });
+                Object.keys(TAALS).forEach(taalKey => {
+                    const option = document.createElement('option');
+                    option.value = taalKey; option.textContent = TAALS[taalKey].name;
+                    taalSelect.appendChild(option);
+                });
+                Object.keys(BOLS).forEach(bolName => {
+                    const bol = BOLS[bolName];
+                    if (bol.key) {
+                        const keyDiv = document.createElement('div');
+                        keyDiv.dataset.key = bol.key;
+                        keyDiv.className = 'key-display bg-gray-700 px-2 py-1 rounded transition-all';
+                        keyDiv.innerHTML = `<span class="font-bold text-amber-400">${bol.key.toUpperCase()}</span>: ${bolName}`;
+                        keyMapDisplay.appendChild(keyDiv);
+                    }
+                });
+                updateTuning(); onTaalChange();
+            };
+
+            // --- EVENT LISTENERS ---
+            dayanPitchSlider.addEventListener('input', updateTuning);
+            bpmSlider.addEventListener('input', updateBPM);
+            playStopBtn.addEventListener('click', togglePlayback);
+            taalSelect.addEventListener('change', onTaalChange);
+            motionToggle.addEventListener('change', toggleMotionControls);
+            messageOkBtn.addEventListener('click', hideMessage);
+            bolPalette.addEventListener('click', (e) => { if (e.target.classList.contains('bol-btn')) playBol(e.target.dataset.bol); });
+            dayanSyahi.addEventListener('click', () => playBol('Na'));
+            dayanMaidan.addEventListener('click', () => playBol('Tin'));
+            bayanSyahi.addEventListener('click', () => playBol('Ghe'));
+            document.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                const targetBol = Object.keys(BOLS).find(b => BOLS[b].key === key);
+                if (targetBol) { e.preventDefault(); playBol(targetBol); }
+            });
+
+            // --- INITIALIZATION CALL ---
+            initialize();
+        });
+    </script>
+</body>
+</html>
